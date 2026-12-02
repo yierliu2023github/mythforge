@@ -1,0 +1,1 @@
+{"notes":"Example input for a first end-to-end run. The CLI takes the theme string directly: python -m src.pipeline --theme \"Yu Gong moves the mountain\". This file documents the input shape used in output/<run_id>/input.json.","theme":"Yu Gong moves the mountain","theme_zh":"愚公移山"}

@@ -1,0 +1,21 @@
+# Secrets — never commit
+.env
+
+# Run artifacts (keep the folder, not the runs)
+output/*
+!output/.gitkeep
+
+# Generated media anywhere
+*.mp4
+*.wav
+*.mp3
+*.png
+!assets/.gitkeep
+
+# TTS CLI-form cache
+.tts_form
+
+# Python
+__pycache__/
+*.pyc
+.venv/

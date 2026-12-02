@@ -1,0 +1,2 @@
+Run artifacts are written here, one folder per run: output/<run_id>/.
+Contents are gitignored; only this placeholder is kept.

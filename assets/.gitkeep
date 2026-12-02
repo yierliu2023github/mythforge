@@ -1,0 +1,3 @@
+Optional static frame images (watercolor-style, 1080x1920) live here.
+If empty, the render stage generates placeholder frames with ffmpeg.
+Media files in this folder are gitignored; only this placeholder is kept.
