@@ -1,0 +1,30 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Implement tasks.md items 0 through 9 (scaffolding check, config, llm_client, prompts, all six stages, pipeline). Scaffolding files 0.1-0.4 already exist; check and mark done. Update checkboxes in tasks.md as items complete. Commit locally on branch feat/build-mythforge (no .env, no media).",
+  "status": "completed",
+  "steps": [
+    "Task 0: verify existing scaffolding, run python -c 'import src'",
+    "Tasks 1-2: src/config.py, src/llm_client.py",
+    "Task 3: src/prompts.py, src/script_stage.py",
+    "Task 4: src/storyboard_stage.py",
+    "Task 5: src/tts_stage.py",
+    "Task 6: src/subtitle_stage.py",
+    "Task 7: src/render_stage.py",
+    "Task 8: src/publish_stage.py",
+    "Task 9: src/pipeline.py and __main__ entries for stages 2-6",
+    "Run every Verify step possible; for those needing key/TTS/ffmpeg, skip and record reason in findings, and add stdlib mock-based checks where feasible"
+  ],
+  "acceptance_criteria": [
+    "python -m compileall src passes",
+    "import src and every module import succeeds without requests installed",
+    "Mock-based dry run of pipeline works end to end logic-wise where feasible",
+    "findings lists per-task files, verification result, skipped verifications with reasons"
+  ],
+  "verification": [
+    "python -m compileall -q src",
+    "python -c 'import src'"
+  ],
+  "blocked_reason": null,
+  "findings": "Files: src/config.py (1.1,1.2 Config, StageError, parse_env, load_config, require_llm; Config repr hides key), src/llm_client.py (2.1,2.2; requests imported lazily inside chat), src/prompts.py (3.1), src/script_stage.py (3.2), src/storyboard_stage.py (4.1,4.2; storyboard.json is a bare list of beats with index, role, narration, visual, est_seconds, later seconds), src/tts_stage.py (5.1,5.2), src/subtitle_stage.py (6.1,6.2), src/render_stage.py (7.1-7.4), src/publish_stage.py (8.1), src/pipeline.py (9.1; --theme, --run-dir, --from-stage, --env; exit 0/2/3), __main__ --run-dir entries on stages 1-6 via src/util.py stage_cli (9.2). Added src/util.py (JSON IO, status.json merge, ffprobe helpers, stage_cli; small deviation from structure.md, shared helpers only) and tests/test_mock_pipeline.py (stdlib unittest, fake requests via sys.modules, fake tts/ffprobe/ffmpeg scripts).\nVerified: python -m compileall -q src OK; import src and src.pipeline OK without requests; 8 mock tests pass (config defaults and no key leak 1.3, chat_json fence/repair/fail, full mock pipeline on Chinese theme with myth-<hash6> slug producing all artifacts and status done, storyboard merge to 16 and assist path, TTS missing binary stops, empty theme exit 2, SRT contiguity and PlayRes 1080x1920, publish pack has Julian Vance line and title <=80).\nSkipped (reason): 2.3 real chat_json (no LLM_API_KEY, no network); 3.3 real script eyeball (no key); 4.3, 5.3 on a real run (no key; no real TTS binary or ffprobe); 6.3 on real audio durations (only checked with mock durations); 7.5 play final.mp4 (no ffmpeg; ffmpeg command lines and drawtext/ass filter are untested against real ffmpeg); 8.2 paste-ready judgment on real script; 9.3 real full run (no key/TTS/ffmpeg). Those boxes left unticked in tasks.md. Unknown real TTS CLI form is handled by the discovery order and cache (output_root/.tts_form), untested against /opt/hatch/bin/tts.\nEnv: no network, requests not installed, no ffmpeg/ffprobe/tts."
+}
