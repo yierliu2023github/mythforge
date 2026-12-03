@@ -2,7 +2,7 @@
   "id": "FEAT-002",
   "type": "docs",
   "description": "Task 10.1 to 10.5: finalize README.md and PIPELINE.md against real code; 10.3 timed run cannot be done (no key/TTS/ffmpeg), record as skipped and do not invent a time; 10.4 and 10.5 need human action, record as not done.",
-  "status": "pending",
+  "status": "completed",
   "steps": [
     "Update README.md setup/usage/output to match code",
     "Update PIPELINE.md to match code",
@@ -17,5 +17,5 @@
     "python -m compileall -q src"
   ],
   "blocked_reason": null,
-  "findings": ""
+  "findings": "10.1 README.md and 10.2 PIPELINE.md updated to match code (flags --theme/--run-dir/--from-stage/--env, exit codes, status.json, util.py, .tts_form cache, tests). Em dashes removed from both docs. 10.3 NOT done: no LLM key, TTS binary or ffmpeg here; README states no timing is claimed. 10.4 NOT done: needs human screen recording and YouTube upload. 10.5 NOT done: needs human check that the GitHub repo is public and contains /.kiro. Verification: compileall OK."
 }

@@ -111,9 +111,9 @@ skip the verification step of a task before moving on.
 
 ## 10. Docs and demo readiness
 
-- [ ] 10.1 Finalize `README.md` (what it is, Frankenstein stitching
+- [x] 10.1 Finalize `README.md` (what it is, Frankenstein stitching
       list, setup, usage, output layout)
-- [ ] 10.2 Finalize `PIPELINE.md` walkthrough against the real code
+- [x] 10.2 Finalize `PIPELINE.md` walkthrough against the real code
 - [ ] 10.3 Do one timed end-to-end run and record the wall-clock time
       in README (target < 5 min)
 - [ ] 10.4 Record the demo video following `DEMO-SCRIPT.md`
