@@ -59,7 +59,7 @@ python -m src.pipeline --theme "月老红线"
 ```
 
 Flags: `--theme` (required for a new run), `--run-dir <folder>` (reuse an
-existing run folder), `--from-stage {script,storyboard,tts,subtitles,render,publish}`
+existing run folder), `--from-stage {script,storyboard,tts,subtitles,render,publish,thumbnail}`
 (with `--run-dir`, first stage to execute), `--env <path>`.
 Exit codes: 0 success, 2 usage error, 3 stage failure.
 
@@ -71,7 +71,7 @@ python -m src.render_stage --run-dir output/20261202-101500-yu-gong-moves-the-mo
 ```
 
 Stage modules: `script_stage`, `storyboard_stage`, `tts_stage`,
-`subtitle_stage`, `render_stage`, `publish_stage`. Stage 1 re-run needs
+`subtitle_stage`, `render_stage`, `publish_stage`, `thumbnail_stage`. Stage 1 re-run needs
 `input.json` in the run folder.
 
 Tests (stdlib only, fake LLM/TTS/ffmpeg, no network or keys needed):
@@ -92,6 +92,7 @@ output/<run_id>/
 ├── subtitles.srt / .ass       # timed subtitles
 ├── final.mp4                  # 1080×1920, subtitles burned in
 ├── publish_pack.md            # title, caption, hashtags
+├── thumbnail.png              # cover: hero frame + title (optional stage)
 └── status.json                # per-stage status, timings, render verify
 ```
 
@@ -111,6 +112,15 @@ rice-paper palette, fixed character descriptions per story) replacing the
 v1 placeholder frames, plus a synthesized ambient music bed mixed at
 −24 dB under the narration. Durations are unchanged (68.1 s / 60.8 s);
 `render_verify.music_bed` in each `status.json` records the mix.
+
+**Motion polish (2026-12-03):** the render now gives every beat a slow
+smoothstep-eased zoom (alternating in/out, from a 2x upscale) and joins
+beats with a uniform 0.4 s crossfade. Segments are rendered one fade
+longer than their beat and the crossfades consume exactly that overlap,
+so total duration and the subtitle timeline are unchanged (verified:
+68.08 s / 60.83 s, `render_verify.motion`). A final, optional
+`thumbnail` stage (stage 7) builds `thumbnail.png` — the twist beat's
+frame under the story title and the series line; it never blocks a run.
 
 See `PIPELINE.md` for the full stage-by-stage walkthrough and
 `.kiro/` for the steering docs and spec this app was built from.
