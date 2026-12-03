@@ -15,10 +15,11 @@ from . import (  # noqa: F401  (package import keeps stage modules importable)
     script_stage,
     storyboard_stage,
     subtitle_stage,
+    thumbnail_stage,
     tts_stage,
 )
 from .config import Config, StageError, load_config, require_llm
-from .util import read_json, update_status, write_json
+from .util import add_warning, read_json, update_status, write_json
 
 STAGES = [
     ("script", script_stage),
@@ -27,7 +28,10 @@ STAGES = [
     ("subtitles", subtitle_stage),
     ("render", render_stage),
     ("publish", publish_stage),
+    ("thumbnail", thumbnail_stage),
 ]
+# These stages run by default but a failure only records a warning.
+NON_BLOCKING = {"thumbnail"}
 STAGE_NAMES = [n for n, _ in STAGES]
 
 
@@ -61,6 +65,11 @@ def run_pipeline(theme: str, run_dir: Path, cfg: Config, from_stage: str = "scri
                 mod.run(run_dir, cfg)
         except StageError as exc:
             timings[name] = round(time.time() - start, 2)
+            if name in NON_BLOCKING:
+                add_warning(run_dir, f"{name} stage skipped: {exc.message}")
+                update_status(run_dir, timings=timings)
+                print(f"[{name}] skipped (non-blocking): {exc.message}")
+                continue
             update_status(run_dir, status="failed", failed_stage=exc.stage,
                           error=exc.message, timings=timings)
             print(f"[{name}] FAILED: {exc.message}")
@@ -69,6 +78,11 @@ def run_pipeline(theme: str, run_dir: Path, cfg: Config, from_stage: str = "scri
         except Exception as exc:  # unexpected: keep status.json truthful
             timings[name] = round(time.time() - start, 2)
             msg = f"unexpected {type(exc).__name__}: {str(exc)[:300]}"
+            if name in NON_BLOCKING:
+                add_warning(run_dir, f"{name} stage skipped: {msg}")
+                update_status(run_dir, timings=timings)
+                print(f"[{name}] skipped (non-blocking): {msg}")
+                continue
             update_status(run_dir, status="failed", failed_stage=name,
                           error=msg, timings=timings)
             print(f"[{name}] FAILED: {msg}")
@@ -80,8 +94,9 @@ def run_pipeline(theme: str, run_dir: Path, cfg: Config, from_stage: str = "scri
     total = round(time.time() - wall, 2)
     update_status(run_dir, status="done", current_stage=None, total_seconds=total, timings=timings)
     print(f"Done in {total:.1f}s. Run folder: {run_dir}")
-    for f in ("final.mp4", "publish_pack.md"):
-        print(f"  {run_dir / f}")
+    for f in ("final.mp4", "publish_pack.md", "thumbnail.png"):
+        if (run_dir / f).is_file():
+            print(f"  {run_dir / f}")
     return 0
 
 

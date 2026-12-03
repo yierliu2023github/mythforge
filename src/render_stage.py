@@ -12,13 +12,34 @@ W, H, FPS = 1080, 1920, 30
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 BG_COLOR = "0x2b4a67"
 DURATION_TOLERANCE_S = 2.0
+# Motion polish (round 2): every beat gets a slow eased zoom (alternating
+# in/out) and beats are joined with one uniform crossfade. Each non-final
+# segment is rendered XFADE_S longer than its beat and the xfade chain
+# consumes exactly that overlap, so the total duration stays the sum of
+# the beat durations and the subtitle timeline does not drift.
+XFADE_S = 0.4
+ZOOM_MAX = 0.12
+ZOOM_UPSCALE = 2  # zoompan works on a 2x upscale to keep the motion smooth
 
 
 def ffmpeg(cmd: list, cwd: Path | None = None) -> None:
     full = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *cmd]
-    proc = subprocess.run(full, capture_output=True, text=True, cwd=cwd)
+    try:
+        proc = subprocess.run(full, capture_output=True, text=True, cwd=cwd, timeout=1800)
+    except subprocess.TimeoutExpired:
+        raise StageError("render", "ffmpeg timed out after 1800s")
     if proc.returncode != 0:
         raise StageError("render", "ffmpeg failed: " + proc.stderr.strip()[-400:])
+
+
+def _zoom_expr(frames: int, zoom_in: bool) -> str:
+    """Smoothstep-eased zoom factor over `frames` zoompan output frames."""
+    last = max(1, frames - 1)
+    p = f"(on/{last})"
+    ease = f"{p}*{p}*(3-2*{p})"
+    if zoom_in:
+        return f"1+{ZOOM_MAX}*{ease}"
+    return f"{1 + ZOOM_MAX}-{ZOOM_MAX}*{ease}"
 
 
 def asset_images(cfg: Config) -> list:
@@ -149,10 +170,17 @@ def run(run_dir: Path, cfg: Config) -> dict:
     seg_dir.mkdir(exist_ok=True)
     images = asset_images(cfg)
 
-    # 1. one frame + one video-only segment per beat
+    # 1. one frame + one video-only segment per beat. Segments carry an
+    #    eased zoompan; non-final segments are XFADE_S longer than the beat
+    #    so the step-3 crossfades can consume the overlap (see constants).
     #    Frame priority: a per-beat frame already in frames/ (e.g. a generated
     #    watercolor illustration placed there before the render) wins over the
     #    shared assets cycle, which wins over the placeholder generator.
+    beat_frames = [max(1, round(b["seconds"] * FPS)) for b in beats]
+    # Guard: the crossfade must fit inside the shortest beat.
+    fade_frames = min(round(XFADE_S * FPS), max(1, int(min(beat_frames) * 0.4)))
+    fade_s = fade_frames / FPS
+    segments = []
     concat_lines = []
     for i, b in enumerate(beats):
         n = b["index"]
@@ -165,15 +193,20 @@ def run(run_dir: Path, cfg: Config) -> dict:
             frame = beat_frame
             make_frame(b, frame, frames_dir)
         seg = seg_dir / f"seg_{n:02d}.mp4"
-        scale = (
-            f"scale={W}:{H}:force_original_aspect_ratio=decrease,"
-            f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={BG_COLOR},setsar=1,format=yuv420p"
+        total_frames = beat_frames[i] + (fade_frames if i < len(beats) - 1 else 0)
+        uw, uh = W * ZOOM_UPSCALE, H * ZOOM_UPSCALE
+        vf = (
+            f"scale={uw}:{uh}:force_original_aspect_ratio=decrease:flags=lanczos,"
+            f"pad={uw}:{uh}:(ow-iw)/2:(oh-ih)/2:color={BG_COLOR},"
+            f"zoompan=z='{_zoom_expr(total_frames, zoom_in=(i % 2 == 0))}':"
+            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+            f"d={total_frames}:s={W}x{H}:fps={FPS},setsar=1,format=yuv420p"
         )
         ffmpeg([
-            "-loop", "1", "-framerate", str(FPS), "-i", str(frame),
-            "-t", f"{b['seconds']:.2f}", "-vf", scale, "-r", str(FPS),
+            "-i", str(frame), "-vf", vf, "-frames:v", str(total_frames),
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-an", str(seg),
         ])
+        segments.append(seg)
         concat_lines.append(f"file '{seg.as_posix()}'")
     (seg_dir / "video.txt").write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
 
@@ -192,20 +225,41 @@ def run(run_dir: Path, cfg: Config) -> dict:
     has_bed = mix_music_bed(narration, mixed)
     audio_in = mixed if has_bed else narration
 
-    # 3. concat video, burn ASS (ass filter, never subtitles on SRT), final encode.
+    # 3. join segments with uniform crossfades (offsets are frame-exact, so
+    #    the overlaps cancel and total duration stays sum(beat seconds)),
+    #    burn ASS (ass filter, never subtitles on SRT), final encode.
     #    cwd=run_dir with a relative name avoids filter-path escaping.
     final = run_dir / "final.mp4"
-    ffmpeg([
-        "-f", "concat", "-safe", "0", "-i", str(seg_dir / "video.txt"),
-        "-i", str(audio_in),
-        "-vf", "ass=subtitles.ass", "-map", "0:v:0", "-map", "1:a:0",
+    cmd = []
+    for seg in segments:
+        cmd += ["-i", str(seg)]
+    cmd += ["-i", str(audio_in)]
+    audio_idx = len(segments)
+    if len(segments) == 1:
+        graph = "[0:v]ass=subtitles.ass[vout]"
+    else:
+        parts = [f"[{i}:v]settb=AVTB[v{i}]" for i in range(len(segments))]
+        prev, elapsed = "v0", beat_frames[0]
+        for i in range(1, len(segments)):
+            label = f"x{i}"
+            parts.append(
+                f"[{prev}][v{i}]xfade=transition=fade:duration={fade_s:.3f}:"
+                f"offset={elapsed / FPS:.3f}[{label}]"
+            )
+            prev, elapsed = label, elapsed + beat_frames[i]
+        parts.append(f"[{prev}]ass=subtitles.ass[vout]")
+        graph = ";".join(parts)
+    cmd += [
+        "-filter_complex", graph, "-map", "[vout]", "-map", f"{audio_idx}:a:0",
         "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
         "-r", str(FPS), "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
         str(final),
-    ], cwd=run_dir)
+    ]
+    ffmpeg(cmd, cwd=run_dir)
 
     result = verify(final, sum(b["seconds"] for b in beats))
     result["music_bed"] = has_bed
+    result["motion"] = {"zoompan": True, "transition": "xfade", "xfade_seconds": fade_s}
     update_status(run_dir, render_verify=result)
     if not result["ok"]:
         raise StageError("render", "verification failed: " + "; ".join(result["problems"]))

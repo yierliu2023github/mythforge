@@ -220,6 +220,35 @@ class MockPipelineTest(unittest.TestCase):
             self.assertLessEqual(len(lines), 2)
             self.assertTrue(all(len(l) <= 28 for l in lines))
 
+    def test_thumbnail_stage_builds_png(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        from src import thumbnail_stage
+        run_dir = Path(self.tmp.name) / "run"
+        (run_dir / "frames").mkdir(parents=True)
+        (run_dir / "script.json").write_text(json.dumps(
+            {"title": "The Mountain Mover", "beats": [], "closing_question": "q?"}))
+        beats = [{"index": 1, "role": "hook"}, {"index": 2, "role": "twist"}]
+        (run_dir / "storyboard.json").write_text(json.dumps(beats))
+        Image.new("RGB", (1080, 1920), (40, 70, 100)).save(run_dir / "frames" / "frame_02.png")
+        out = thumbnail_stage.run(run_dir, self.cfg)
+        self.assertEqual(out["base_frame"], "frame_02.png")  # twist beat wins
+        thumb = run_dir / "thumbnail.png"
+        self.assertTrue(thumb.is_file())
+        with Image.open(thumb) as im:
+            self.assertEqual(im.size, (1080, 1920))
+        status = json.loads((run_dir / "status.json").read_text())
+        self.assertEqual(status["thumbnail"]["title"], "The Mountain Mover")
+
+    def test_thumbnail_missing_artifacts_raises(self):
+        from src import thumbnail_stage
+        run_dir = Path(self.tmp.name) / "empty"
+        run_dir.mkdir()
+        with self.assertRaises(StageError):
+            thumbnail_stage.run(run_dir, self.cfg)
+
 
 if __name__ == "__main__":
     unittest.main()
