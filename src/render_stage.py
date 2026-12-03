@@ -51,6 +51,82 @@ def make_frame(beat: dict, out: Path, work: Path) -> None:
     ffmpeg(["-f", "lavfi", "-i", f"color=c={BG_COLOR}:s={W}x{H}", "-vf", vf, "-frames:v", "1", str(out)])
 
 
+MUSIC_BED_DB = -24.0  # pad level relative to narration RMS
+MUSIC_FADE_S = 1.5
+# Slow pentatonic-flavoured chord roots (Hz): D3, C3, F3, G3 — one chord
+# crossfades into the next across the whole narration.
+_PAD_ROOTS = [146.83, 130.81, 174.61, 196.00]
+
+
+def _synth_pad(seconds: float, sr: int):
+    """Warm sine-pad: root+fifth+octave per chord, slow crossfades (numpy)."""
+    import numpy as np
+
+    n = max(1, int(seconds * sr))
+    t = np.arange(n, dtype=np.float64) / sr
+    pad = np.zeros(n, dtype=np.float64)
+    edges = np.linspace(0, n, len(_PAD_ROOTS) + 1).astype(int)
+    for ci, root in enumerate(_PAD_ROOTS):
+        seg = np.zeros(n, dtype=np.float64)
+        for ratio, amp in ((1.0, 0.55), (1.5, 0.30), (2.0, 0.22), (3.0, 0.08)):
+            seg += amp * np.sin(2 * np.pi * root * ratio * t + ci * 1.7)
+        env = np.zeros(n, dtype=np.float64)
+        a, b = edges[ci], edges[ci + 1]
+        env[a:b] = 1.0
+        fade = max(1, int(2.0 * sr))
+        if a > 0:
+            env[max(0, a - fade):a] = np.linspace(0, 1, a - max(0, a - fade))
+        if b < n:
+            env[b:min(n, b + fade)] = np.linspace(1, 0, min(n, b + fade) - b)
+        pad += seg * env * (0.9 + 0.1 * np.sin(2 * np.pi * 0.07 * t + ci))
+    return pad
+
+
+def mix_music_bed(narration: Path, out: Path) -> bool:
+    """Mix a synthesized ambient pad under the narration at MUSIC_BED_DB.
+
+    Returns True on success. Any problem (no numpy, unreadable wav, ...)
+    returns False and the caller falls back to the plain narration, so a
+    missing music bed never fails a render.
+    """
+    import wave
+
+    try:
+        import numpy as np
+
+        with wave.open(str(narration), "rb") as w:
+            channels, width, sr, nframes = (
+                w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
+            )
+            raw = w.readframes(nframes)
+        if width != 2 or nframes == 0:
+            return False
+        audio = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
+        audio = audio.reshape(-1, channels)
+        mono = audio.mean(axis=1)
+        rms = float(np.sqrt(np.mean(mono ** 2))) or 0.05
+        pad = _synth_pad(nframes / sr, sr)
+        pad_rms = float(np.sqrt(np.mean(pad ** 2))) or 1.0
+        pad *= (rms * 10 ** (MUSIC_BED_DB / 20.0)) / pad_rms
+        fade = min(int(MUSIC_FADE_S * sr), len(pad) // 2)
+        if fade > 0:
+            pad[:fade] *= np.linspace(0, 1, fade)
+            pad[-fade:] *= np.linspace(1, 0, fade)
+        mixed = audio + pad[:, None]
+        peak = float(np.max(np.abs(mixed)))
+        if peak > 0.99:
+            mixed *= 0.99 / peak
+        pcm = (mixed * 32767).astype(np.int16)
+        with wave.open(str(out), "wb") as w:
+            w.setnchannels(channels)
+            w.setsampwidth(2)
+            w.setframerate(sr)
+            w.writeframes(pcm.tobytes())
+        return True
+    except Exception:
+        return False
+
+
 def run(run_dir: Path, cfg: Config) -> dict:
     run_dir = Path(run_dir).resolve()
     require_binary("render", "ffmpeg")
@@ -74,13 +150,19 @@ def run(run_dir: Path, cfg: Config) -> dict:
     images = asset_images(cfg)
 
     # 1. one frame + one video-only segment per beat
+    #    Frame priority: a per-beat frame already in frames/ (e.g. a generated
+    #    watercolor illustration placed there before the render) wins over the
+    #    shared assets cycle, which wins over the placeholder generator.
     concat_lines = []
     for i, b in enumerate(beats):
         n = b["index"]
-        if images:
+        beat_frame = frames_dir / f"frame_{n:02d}.png"
+        if beat_frame.is_file():
+            frame = beat_frame
+        elif images:
             frame = images[i % len(images)]
         else:
-            frame = frames_dir / f"frame_{n:02d}.png"
+            frame = beat_frame
             make_frame(b, frame, frames_dir)
         seg = seg_dir / f"seg_{n:02d}.mp4"
         scale = (
@@ -105,12 +187,17 @@ def run(run_dir: Path, cfg: Config) -> dict:
     ffmpeg(["-f", "concat", "-safe", "0", "-i", str(seg_dir / "audio.txt"),
             "-c:a", "pcm_s16le", str(narration)])
 
+    # 2b. ambient music bed under the narration (falls back to plain narration)
+    mixed = run_dir / "narration_mixed.wav"
+    has_bed = mix_music_bed(narration, mixed)
+    audio_in = mixed if has_bed else narration
+
     # 3. concat video, burn ASS (ass filter, never subtitles on SRT), final encode.
     #    cwd=run_dir with a relative name avoids filter-path escaping.
     final = run_dir / "final.mp4"
     ffmpeg([
         "-f", "concat", "-safe", "0", "-i", str(seg_dir / "video.txt"),
-        "-i", str(narration),
+        "-i", str(audio_in),
         "-vf", "ass=subtitles.ass", "-map", "0:v:0", "-map", "1:a:0",
         "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
         "-r", str(FPS), "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
@@ -118,6 +205,7 @@ def run(run_dir: Path, cfg: Config) -> dict:
     ], cwd=run_dir)
 
     result = verify(final, sum(b["seconds"] for b in beats))
+    result["music_bed"] = has_bed
     update_status(run_dir, render_verify=result)
     if not result["ok"]:
         raise StageError("render", "verification failed: " + "; ".join(result["problems"]))
