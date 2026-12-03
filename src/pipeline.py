@@ -66,6 +66,14 @@ def run_pipeline(theme: str, run_dir: Path, cfg: Config, from_stage: str = "scri
             print(f"[{name}] FAILED: {exc.message}")
             print(f"Run folder (partial artifacts kept): {run_dir}")
             return 3
+        except Exception as exc:  # unexpected: keep status.json truthful
+            timings[name] = round(time.time() - start, 2)
+            msg = f"unexpected {type(exc).__name__}: {str(exc)[:300]}"
+            update_status(run_dir, status="failed", failed_stage=name,
+                          error=msg, timings=timings)
+            print(f"[{name}] FAILED: {msg}")
+            print(f"Run folder (partial artifacts kept): {run_dir}")
+            return 3
         timings[name] = round(time.time() - start, 2)
         update_status(run_dir, timings=timings)
         print(f"[{name}] ok ({timings[name]:.1f}s)")

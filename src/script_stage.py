@@ -22,16 +22,21 @@ def validate_script(script) -> list:
     for key in ("title", "beats", "closing_question"):
         if key not in script:
             raise StageError("script", f"script JSON missing key: {key}")
+    if not isinstance(script["closing_question"], str):
+        raise StageError("script", "closing_question must be a string")
+    if not isinstance(script["title"], str):
+        raise StageError("script", "title must be a string")
     beats = script["beats"]
     if not isinstance(beats, list) or not beats:
         raise StageError("script", "script JSON has no beats")
     last = -1
     seen = set()
     for i, beat in enumerate(beats):
-        if not isinstance(beat, dict) or not str(beat.get("text", "")).strip():
-            raise StageError("script", f"beat {i} has no text")
+        if (not isinstance(beat, dict) or not isinstance(beat.get("text"), str)
+                or not beat["text"].strip()):
+            raise StageError("script", f"beat {i} has no text string")
         role = beat.get("role")
-        if role not in BEAT_ROLES:
+        if not isinstance(role, str) or role not in BEAT_ROLES:
             raise StageError("script", f"beat {i} has unknown role: {role!r}")
         idx = BEAT_ROLES.index(role)
         if idx < last:
@@ -53,6 +58,7 @@ def validate_script(script) -> list:
 def run(run_dir: Path, cfg: Config, theme: str | None = None) -> dict:
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
+    theme_given = theme is not None
     if theme is None:
         from .util import read_json
 
@@ -62,7 +68,7 @@ def run(run_dir: Path, cfg: Config, theme: str | None = None) -> dict:
             raise StageError("script", "no theme given and no readable input.json")
     require_llm(cfg)
     input_path = run_dir / "input.json"
-    if not input_path.exists():
+    if theme_given or not input_path.exists():
         write_json(input_path, {"theme": theme, "started_at": datetime.now().isoformat(timespec="seconds")})
     messages = [
         {"role": "system", "content": SCRIPT_SYSTEM},

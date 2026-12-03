@@ -167,12 +167,33 @@ class MockPipelineTest(unittest.TestCase):
         short = {"title": "t", "hook": "h", "closing_question": "q?",
                  "beats": [{"role": r, "text": s[0]} for r, s in SENTENCES.items()]}
         (run_dir / "script.json").write_text(json.dumps(short))
-        assisted = {"beats": [{"role": "hook", "narration": f"Sentence {i}.", "visual": "a scene"}
-                              for i in range(13)]}
+        words = " ".join(s[0] for s in SENTENCES.values()).split()
+        n = len(words)
+        chunks = [" ".join(words[n * i // 13: n * (i + 1) // 13]) for i in range(13)]
+        assisted = {"beats": [{"role": "hook", "narration": c, "visual": "a scene"} for c in chunks]}
         sys.modules["requests"] = fake_requests([json.dumps(assisted)])
         out = storyboard_stage.run(run_dir, self.cfg)
         self.assertEqual(len(out["beats"]), 13)
         self.assertTrue(out["beats"][0]["visual"].startswith("Watercolor"))
+
+    def test_storyboard_assist_rewrite_rejected(self):
+        run_dir = Path(self.tmp.name) / "run"
+        run_dir.mkdir()
+        short = {"title": "t", "hook": "h", "closing_question": "q?",
+                 "beats": [{"role": r, "text": s[0]} for r, s in SENTENCES.items()]}
+        (run_dir / "script.json").write_text(json.dumps(short))
+        assisted = {"beats": [{"role": "hook", "narration": f"Sentence {i}.", "visual": "a scene"}
+                              for i in range(13)]}
+        sys.modules["requests"] = fake_requests([json.dumps(assisted)])
+        with self.assertRaises(StageError):
+            storyboard_stage.run(run_dir, self.cfg)
+
+    def test_validate_script_rejects_bad_types(self):
+        from src import script_stage
+        bad = make_script()
+        bad["closing_question"] = None
+        with self.assertRaises(StageError):
+            script_stage.validate_script(bad)
 
     def test_storyboard_merges_over_16(self):
         run_dir = Path(self.tmp.name) / "run"

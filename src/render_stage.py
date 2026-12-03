@@ -28,14 +28,24 @@ def asset_images(cfg: Config) -> list:
     return sorted(p for p in d.iterdir() if p.suffix.lower() in IMAGE_EXTS)
 
 
+FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+]
+
+
 def make_frame(beat: dict, out: Path, work: Path) -> None:
     """Placeholder frame: solid color + beat number and visual phrase."""
     phrase = beat.get("visual", "").split(":", 1)[-1].strip()
     text = f"{beat['index']}\n\n" + "\n".join(wrap_words(phrase, 24)[:8])
     textfile = work / f"frame_{beat['index']:02d}.txt"
     textfile.write_text(text, encoding="utf-8")
+    font = next((p for p in FONT_CANDIDATES if Path(p).is_file()), None)
+    fontopt = f"fontfile={font}:" if font else ""
     vf = (
-        f"drawtext=textfile={textfile.as_posix()}:fontcolor=white:fontsize=56:"
+        f"drawtext={fontopt}expansion=none:textfile={textfile.as_posix()}:fontcolor=white:fontsize=56:"
         f"line_spacing=14:x=(w-text_w)/2:y=(h-text_h)/2:borderw=3:bordercolor=black"
     )
     ffmpeg(["-f", "lavfi", "-i", f"color=c={BG_COLOR}:s={W}x{H}", "-vf", vf, "-frames:v", "1", str(out)])

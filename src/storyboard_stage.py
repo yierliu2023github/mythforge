@@ -60,6 +60,10 @@ def _merge_to_max(items: list) -> list:
     return items
 
 
+def _norm(text: str) -> str:
+    return re.sub(r"\W+", "", text).lower()
+
+
 def _assist(items: list, cfg: Config) -> list:
     import json
 
@@ -85,6 +89,8 @@ def _assist(items: list, cfg: Config) -> list:
         if not visual.lower().startswith("watercolor"):
             visual = STYLE_PREFIX + visual
         out.append({"role": role, "narration": b["narration"].strip(), "visual": visual})
+    if _norm("".join(o["narration"] for o in out)) != _norm("".join(i["narration"] for i in items)):
+        raise StageError("storyboard", "assist LLM changed the narration text; refusing to voice it")
     return out
 
 

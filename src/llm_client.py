@@ -40,6 +40,14 @@ def chat(messages: list, cfg: Config, *, json_mode: bool = True) -> str:
                 continue
             if resp.status_code >= 400:
                 # client errors will not improve on retry; never echo headers
+                if (resp.status_code == 400 and "response_format" in body
+                        and "response_format" in resp.text):
+                    # provider rejects JSON mode; retry once without it
+                    body.pop("response_format")
+                    resp = requests.post(url, headers=headers, json=body, timeout=TIMEOUT_S)
+                    if resp.status_code < 400:
+                        data = resp.json()
+                        return data["choices"][0]["message"]["content"] or ""
                 raise StageError("llm", f"HTTP {resp.status_code}: {resp.text[:200]}")
             data = resp.json()
             return data["choices"][0]["message"]["content"] or ""

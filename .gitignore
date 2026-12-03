@@ -9,8 +9,7 @@ output/*
 *.mp4
 *.wav
 *.mp3
-*.png
-!assets/.gitkeep
+/output/**/*.png
 
 # TTS CLI-form cache
 .tts_form

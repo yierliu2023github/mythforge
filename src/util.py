@@ -87,4 +87,9 @@ def stage_cli(stage: str, run_fn, description: str, needs_theme: bool = False) -
         update_status(run_dir, status="failed", failed_stage=exc.stage, error=exc.message)
         print(f"[{exc.stage}] FAILED: {exc.message}")
         sys.exit(3)
+    except Exception as exc:
+        msg = f"unexpected {type(exc).__name__}: {str(exc)[:300]}"
+        update_status(run_dir, status="failed", failed_stage=stage, error=msg)
+        print(f"[{stage}] FAILED: {msg}")
+        sys.exit(3)
     print(f"[{stage}] ok ({time.time() - start:.1f}s)")
