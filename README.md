@@ -97,9 +97,12 @@ output/<run_id>/
 ## Status and timing
 
 The target is under 5 minutes per theme. A timed end-to-end run on real
-infrastructure has not been recorded yet (it needs an LLM key, the TTS
-binary and ffmpeg), so no wall-clock number is claimed here. After a
-run, per-stage seconds are in `status.json` under `timings`.
+infrastructure (OpenRouter free channel, `/opt/hatch/bin/tts`, ffmpeg)
+was recorded on 2026-12-03: theme "Yu Gong moves the mountain"
+completed in **261.9 s** (script 60.7 s, TTS 46.1 s, render 155.0 s,
+all other stages < 1 s), producing a 68.1 s vertical video. A second
+real run on the Chinese theme "月老红线" completed in 196.6 s.
+Per-stage seconds for any run are in `status.json` under `timings`.
 
 See `PIPELINE.md` for the full stage-by-stage walkthrough and
 `.kiro/` for the steering docs and spec this app was built from.

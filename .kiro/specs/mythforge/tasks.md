@@ -31,7 +31,7 @@ skip the verification step of a task before moving on.
       timeout, 2 retries / 5 s backoff
 - [x] 2.2 Implement `chat_json()` — fence stripping, `json.loads`,
       one repair retry, then `StageError("llm", ...)`
-- [ ] 2.3 Verify: against the configured free channel, `chat_json`
+- [x] 2.3 Verify: against the configured free channel, `chat_json`
       returns a dict for the prompt "Return JSON: {\"ok\": true}"
 
 ## 3. Prompts + script stage
@@ -43,7 +43,7 @@ skip the verification step of a task before moving on.
 - [x] 3.2 Implement `src/script_stage.py::run()` — writes `input.json`,
       `script.json`, `script.txt`; validates role order; soft-checks
       word count (warn at <120 or >240, do not fail)
-- [ ] 3.3 Verify: run stage 1 standalone for theme
+- [x] 3.3 Verify: run stage 1 standalone for theme
       "Yu Gong moves the mountain"; inspect `script.json` by eye —
       hook is a modern-anchor line, last beat is a concrete detail
 
@@ -54,7 +54,7 @@ skip the verification step of a task before moving on.
       assist-LLM-call-if-under)
 - [x] 4.2 Implement `visual` text generation (role + first-clause
       scene phrase, watercolor storybook style prefix)
-- [ ] 4.3 Verify: storyboard for the Yu Gong run has 12–16 beats,
+- [x] 4.3 Verify: storyboard for the Yu Gong run has 12–16 beats,
       each with `narration`, `visual`, `est_seconds`
 
 ## 5. TTS stage
@@ -64,7 +64,7 @@ skip the verification step of a task before moving on.
 - [x] 5.2 Implement `run()` — per-beat synthesis to
       `audio/beat_NN.wav`, `ffprobe` duration measurement, write
       `seconds` back into `storyboard.json`, one retry per beat
-- [ ] 5.3 Verify: all beats of the Yu Gong run have audio files and
+- [x] 5.3 Verify: all beats of the Yu Gong run have audio files and
       `seconds > 0`; total duration is 40–90 s
 
 ## 6. Subtitle stage
@@ -73,7 +73,7 @@ skip the verification step of a task before moving on.
       ~28 chars per cue) in `src/subtitle_stage.py`
 - [x] 6.2 Implement hand-rolled SRT→ASS conversion (PlayResX 1080,
       PlayResY 1920, bold white with black outline, bottom-center)
-- [ ] 6.3 Verify: open `subtitles.srt` — cue times are contiguous and
+- [x] 6.3 Verify: open `subtitles.srt` — cue times are contiguous and
       cover the full audio duration; ASS header shows PlayRes 1080×1920
 
 ## 7. Render stage
@@ -87,7 +87,7 @@ skip the verification step of a task before moving on.
       (1080×1920, 30 fps, libx264 crf 20, AAC 128k, +faststart)
 - [x] 7.4 Implement `ffprobe` verification (resolution + duration
       ±2 s) written into `status.json`
-- [ ] 7.5 Verify: play `final.mp4` — subtitles are readable and
+- [x] 7.5 Verify: play `final.mp4` — subtitles are readable and
       correctly sized, narration is audible, no silent beats
 
 ## 8. Publish stage
@@ -95,7 +95,7 @@ skip the verification step of a task before moving on.
 - [x] 8.1 Implement `src/publish_stage.py::run()` — title (≤80 chars,
       hook first), caption ending with the closing question, 5
       hashtags, the Julian Vance book line
-- [ ] 8.2 Verify: `publish_pack.md` reads as paste-ready copy
+- [x] 8.2 Verify: `publish_pack.md` reads as paste-ready copy
 
 ## 9. Pipeline orchestrator
 
@@ -105,7 +105,7 @@ skip the verification step of a task before moving on.
       codes 0/2/3)
 - [x] 9.2 Add `if __name__ == "__main__":` standalone re-run entry
       points (`--run-dir`) to stages 2–6
-- [ ] 9.3 Verify: full clean run from scratch on theme
+- [x] 9.3 Verify: full clean run from scratch on theme
       "月老红线" (Chinese input) completes with `status: "done"` and
       all artifacts present
 
@@ -114,7 +114,7 @@ skip the verification step of a task before moving on.
 - [x] 10.1 Finalize `README.md` (what it is, Frankenstein stitching
       list, setup, usage, output layout)
 - [x] 10.2 Finalize `PIPELINE.md` walkthrough against the real code
-- [ ] 10.3 Do one timed end-to-end run and record the wall-clock time
+- [x] 10.3 Do one timed end-to-end run and record the wall-clock time
       in README (target < 5 min)
 - [ ] 10.4 Record the demo video following `DEMO-SCRIPT.md`
       (≤ 3 minutes), upload unlisted/public to YouTube
