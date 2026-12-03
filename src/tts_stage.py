@@ -11,11 +11,34 @@ from .util import ffprobe_duration, read_json, require_binary, write_json
 TTS_TIMEOUT_S = 120
 
 # Candidate CLI shapes, tried in order. Each builds an argv from (bin, text, out).
+# "output_flag" matches the real /opt/hatch/bin/tts on this machine
+# (--text/--output/--format, project narration voice Aria); the rest are
+# the design.md discovery fallbacks for other TTS binaries.
 FORMS = {
+    "output_flag": lambda b, t, o: [b, "--text", t, "--output", str(o),
+                                    "--format", "wav", "--voice", "avocado_v2:MAI_01"],
     "flags": lambda b, t, o: [b, "--text", t, "--out", str(o)],
     "positional": lambda b, t, o: [b, t, str(o)],
     "o_flag": lambda b, t, o: [b, "-o", str(o), t],
 }
+
+
+def _strip_id3v2(path: Path) -> None:
+    """Remove an ID3v2 tag prepended to a WAV file.
+
+    /opt/hatch/bin/tts --format wav emits RIFF audio with an ID3v2 tag in
+    front of the RIFF header, which ffmpeg/ffprobe reject ("invalid start
+    code ID3 in RIFF header"). Strip the tag so the file starts at RIFF.
+    """
+    data = path.read_bytes()
+    if len(data) < 10 or data[:3] != b"ID3":
+        return
+    size = 0
+    for byte in data[6:10]:  # syncsafe integer
+        size = (size << 7) | (byte & 0x7F)
+    total = 10 + size + (10 if data[5] & 0x10 else 0)  # + footer if flagged
+    if data[total:total + 4] == b"RIFF":
+        path.write_bytes(data[total:])
 
 
 def _cache_path(cfg: Config) -> Path:
@@ -34,7 +57,10 @@ def _try(form: str, text: str, out_path: Path, cfg: Config) -> bool:
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return proc.returncode == 0 and out_path.is_file() and out_path.stat().st_size > 0
+    if proc.returncode != 0 or not out_path.is_file() or out_path.stat().st_size <= 0:
+        return False
+    _strip_id3v2(out_path)
+    return out_path.stat().st_size > 0
 
 
 def synthesize(text: str, out_path: Path, cfg: Config) -> None:
