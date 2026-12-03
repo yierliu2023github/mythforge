@@ -1,0 +1,24 @@
+{
+  "project_type": "Python CLI pipeline (stdlib + requests), subprocess ffmpeg/ffprobe/TTS",
+  "language": "Python 3.11 (3.10+ target)",
+  "build_system": "none; run as python -m src.pipeline",
+  "test_framework": "none defined; verify with stdlib unittest/mocks and py_compile",
+  "build_command": "python -m compileall -q src",
+  "test_command": "python -m unittest discover -s tests -v (tests optional, add under tests/ using stdlib only, mock network/ffmpeg/TTS)",
+  "verification_instructions": "Follow each task's Verify line in .kiro/specs/mythforge/tasks.md; where unavailable, skip and record the reason",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "cp .env.example .env (do NOT put real/fake keys); pip install requests (no network here)",
+  "environment_constraints": "No network (pip install fails, `requests` NOT installed), no ffmpeg/ffprobe, no /opt/hatch/bin/tts, no LLM_API_KEY. Never write keys into .env or committed files. Verification needing these must be skipped and recorded with reason; stdlib-only mock-based checks (fake requests module via sys.modules, fake tts/ffprobe scripts) are allowed in addition. Import requests lazily inside llm_client.chat so other modules import without it. Do not commit .env, media, or output/*.",
+  "contribution_requirements": "Follow .kiro/steering/{product,structure,tech}.md and .kiro/specs/mythforge/{design,requirements}.md; no em dashes in docs; stdlib + requests only; pathlib; JSON ensure_ascii=False indent=2",
+  "key_patterns": "One stage = one module with run(run_dir, cfg,...)->dict; StageError(stage,message); __main__ --run-dir entry for stages 2-6; ass filter never subtitles on SRT",
+  "relevant_files": [
+    ".kiro/specs/mythforge/tasks.md",
+    ".kiro/specs/mythforge/design.md",
+    ".kiro/specs/mythforge/requirements.md",
+    ".kiro/steering/*.md",
+    "README.md",
+    "PIPELINE.md",
+    "DEMO-SCRIPT.md"
+  ],
+  "directory_structure": "src/ (only __init__.py exists), assets/, examples/, output/, .kiro/"
+}
